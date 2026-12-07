@@ -1,0 +1,12 @@
+[tools]
+python = "3.14.3"
+
+[env]
+_.python.venv = { path = ".venv", create = true }
+
+[tasks.build]
+description="Build barbell ornament stl"
+run = "uv run barbell-ornament"
+
+[settings]
+lockfile = true
