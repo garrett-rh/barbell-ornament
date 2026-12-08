@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 
-from build123d import Align, Axis, Compound, Curve, Cylinder, Edge, Face, Part, Pos, Rot, Sketch, Text, Wire, chamfer, export_stl, extrude, fillet, offset
+from build123d import Align, Axis, Compound, Curve, Cylinder, Edge, Face, FontStyle, Part, Pos, Rot, Sketch, Text, Wire, chamfer, export_stl, extrude, fillet, offset
 from ocp_viewer import show, show_all
 
 FIT_CLEARANCE = 0.15
@@ -11,7 +11,7 @@ SOCKET_DEPTH = 4
 BEARING_SLEEVE_RADIUS = 3.5
 BEARING_SLEEVE_HEIGHT = 4
 SLEEVE_RADIUS = 2.5
-SLEEVE_HEIGHT = 12
+SLEEVE_HEIGHT = 16
 PLATE_RADIUS = 12.5
 
 
@@ -76,12 +76,20 @@ def buildPlateWithText(plate: Compound) -> Compound | Wire | Edge | Curve:
     top = plate.faces().sort_by(Axis.Z)[-1]
     text_path = top.outer_wire().offset_2d(-3)
 
-    text = Text("P O W E R H O U S E", font_size=2.5, path=text_path, position_on_path=.45)
+    text = Text(
+        "POWERHOUSE",
+        font_size=2.8,
+        font="DejaVu Sans",
+        font_style=FontStyle.BOLD,
+        path=text_path,
+        position_on_path=0.45,
+    )
 
-    embossed_text = extrude(text, .5)
+    # Sink 0.2 mm into the plate so faces aren't coplanar and leave 0.6 mm (3 layers) proud
+    embossed_text = Pos(Z=-0.2) * extrude(text, .8, clean=False)
     opposite_text = embossed_text.rotate(Axis.Z, 180)
 
-    return (plate + [embossed_text, opposite_text]).clean()
+    return plate + [embossed_text, opposite_text]
 
 
 def buildHanger() -> Compound | Wire:
