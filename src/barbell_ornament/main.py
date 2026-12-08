@@ -1,46 +1,48 @@
-from build123d import Align, Cylinder, Pos, export_stl, fillet, Axis, offset, Text, extrude, Compound, Wire, Part, Edge, Curve
+from collections.abc import Iterable
+
+from build123d import Align, Axis, Compound, Curve, Cylinder, Edge, Face, Part, Pos, Rot, Sketch, Text, Wire, chamfer, export_stl, extrude, fillet, offset
 from ocp_viewer import show, show_all
 
 FIT_CLEARANCE = 0.15
+BORE_CHAMFER = 0.25
 BAR_RADIUS = 1.75
 BAR_EXPOSED_LENGTH = 64
 SOCKET_DEPTH = 4
 BEARING_SLEEVE_RADIUS = 3.5
 BEARING_SLEEVE_HEIGHT = 4
 SLEEVE_RADIUS = 2.5
-SLEEVE_HEIGHT = 20
+SLEEVE_HEIGHT = 12
 PLATE_RADIUS = 12.5
-PLATE_HEIGHT = 4
 
 
 def main() -> None:
     """Build the barbell ornament STL."""
 
-    export_stl(buildPlate(), "blue_plate.stl")
+    export_stl(buildPlateWithText(buildPlate(height=4)), "blue_plate.stl")
     export_stl(buildBar(), "bar_shaft.stl")
     export_stl(buildSleeve(), "bar_sleeve.stl")
-    export_stl(buildPlateWithText(buildPlate()), "green_plate.stl")
+    export_stl(buildPlateWithText(buildPlate(height=2.5)), "green_plate.stl")
     export_stl(buildHanger(), "hanger.stl")
 
 
-def buildPlate() -> Compound:
+def buildPlate(height: float) -> Compound:
     plate_hole_radius = SLEEVE_RADIUS + FIT_CLEARANCE
     plate = Cylinder(
         radius=PLATE_RADIUS,
-        height=PLATE_HEIGHT,
+        height=height,
     )
 
     rounded_plate = fillet(plate.edges(), radius=0.5)
 
     rounded_plate -= Cylinder(
         radius=plate_hole_radius,
-        height=PLATE_HEIGHT,
+        height=height,
     )
 
-    return rounded_plate
+    return _chamfer_bores(rounded_plate.faces().filter_by(Axis.Z))
 
 
-def buildSleeve() ->Compound | Wire:
+def buildSleeve() -> Compound:
     bearing_sleeve = Cylinder(
         radius=BEARING_SLEEVE_RADIUS,
         height=BEARING_SLEEVE_HEIGHT,
@@ -59,12 +61,13 @@ def buildSleeve() ->Compound | Wire:
         align=(Align.CENTER, Align.CENTER, Align.MIN),
     )
 
-    return (bearing_sleeve + sleeve) - socket
+    sleeve_part = (bearing_sleeve + sleeve) - socket
+    return _chamfer_bores([sleeve_part.faces().sort_by(Axis.Z)[0]])
 
 
 def buildBar() -> Part:
     bar_length = BAR_EXPOSED_LENGTH + 2 * SOCKET_DEPTH
-    return Cylinder(
+    return Rot(Y=90) * Cylinder(
         radius=BAR_RADIUS,
         height=bar_length,
     )
@@ -77,8 +80,8 @@ def buildPlateWithText(plate: Compound) -> Compound | Wire | Edge | Curve:
 
     embossed_text = extrude(text, .5)
     opposite_text = embossed_text.rotate(Axis.Z, 180)
-    
-    return plate + embossed_text + opposite_text
+
+    return (plate + [embossed_text, opposite_text]).clean()
 
 
 def buildHanger() -> Compound | Wire:
@@ -99,4 +102,13 @@ def buildHanger() -> Compound | Wire:
         radius=eyelet_hole_radius, height=hanger_height
     )
 
-    return (collar + eyelet) - (bar_hole + eyelet_hole)
+    hanger = (collar + eyelet) - (bar_hole + eyelet_hole)
+    return _chamfer_bores(hanger.faces().filter_by(Axis.Z))
+
+
+def _chamfer_bores(faces: Iterable[Face], length: float = BORE_CHAMFER) -> Part | Sketch:
+    """Chamfer inner bore edges on the given faces to ease 3D-print assembly."""
+    bore_edges = [
+        edge for face in faces for wire in face.inner_wires() for edge in wire.edges()
+    ]
+    return chamfer(bore_edges, length=length)
