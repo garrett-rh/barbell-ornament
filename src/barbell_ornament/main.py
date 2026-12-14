@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 
-from build123d import Align, Axis, Compound, Curve, Cylinder, Edge, Face, FontStyle, Part, Pos, Rot, Sketch, Text, Wire, chamfer, export_stl, extrude, fillet, offset
-from ocp_viewer import show, show_all
+from build123d import Align, Axis, Compound, Curve, Cylinder, Edge, Face, FontStyle, Part, Pos, Rot, Sketch, Text, Wire, chamfer, export_stl, extrude, fillet, Plane, Rot
+#from ocp_viewer import show, show_all
 
 FIT_CLEARANCE = 0.15
 BORE_CHAMFER = 0.25
@@ -74,7 +74,7 @@ def buildBar() -> Part:
 
 def buildPlateWithText(plate: Compound) -> Compound | Wire | Edge | Curve:
     top = plate.faces().sort_by(Axis.Z)[-1]
-    text_path = top.outer_wire().offset_2d(-3)
+    text_path = Edge.make_circle(PLATE_RADIUS - 3.5, Plane(top)).reversed()
 
     text = Text(
         "POWERHOUSE",
@@ -82,7 +82,7 @@ def buildPlateWithText(plate: Compound) -> Compound | Wire | Edge | Curve:
         font="DejaVu Sans",
         font_style=FontStyle.BOLD,
         path=text_path,
-        position_on_path=0.45,
+        position_on_path=0.75,
     )
 
     # Sink 0.2 mm into the plate so faces aren't coplanar and leave 0.6 mm (3 layers) proud
